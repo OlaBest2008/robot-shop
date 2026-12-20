@@ -126,3 +126,22 @@ $ curl http://<host>:8080/api/cart/metrics
 $ curl http://<host>:8080/api/payment/metrics
 ```
 
+
+## Observability Setup (AKS)
+
+This fork removes the original Instana agent/EUM config and adds metrics, logs, tracing, and Slack alerts for Stan's Robot Shop on AKS (`robot-shop-aks`, `austriaeast`). Redis storage is set to the AKS `default` storage class.
+
+### What's Included
+- **Metrics & Dashboard (`observability/monitoring-values.yaml`, `observability/servicemonitors.yaml`, `observability/robot-shop-dashboard.json`):** `kube-prometheus-stack` with 2-day retention and trimmed limits, scraping `/metrics` from `cart` and `payment` plus cluster metrics.
+- **Logs (`observability/loki-values.yaml`, `observability/fluent-bit-values.yaml`, `observability/nginx.conf`):** Single-binary Loki and Fluent Bit collecting container logs, with custom Nginx `$request_time` (`rt=`) and `$upstream_response_time` (`urt=`) fields for p95/p99 latency.
+- **Tracing (`observability/tracing.yaml`, `observability/payment-otel-config.yaml`):** OpenTelemetry Collector forwarding spans from `payment` (via a lightweight WSGI wrapper) to in-memory Jaeger inside Grafana.
+- **Alerting (`observability/prometheus-rules.yaml`, `observability/alertmanager-values.yaml`):** Rules for `RobotShopServiceDown`, `RobotShopTargetDown`, and `RobotShopPodRestarting` routed to Slack through the `slack-webhook-secret` Kubernetes secret (webhook URL excluded from Git).
+
+### Docs
+- `docs/slo-error-budget.md` — 99.0% availability SLO and error budget policy for `web`, `catalogue`, `cart`, and `payment`.
+- `docs/runbook.md` — triage steps linked from Slack alerts.
+- `docs/postmortem-template.md` — template for incident write-ups.
+
+### Notes
+- `payment` calls `https://paypal.com/` by default, which returns `403` to `load-gen` traffic from Azure. Those external `403` responses are excluded from internal availability failures.
+- `load-gen` memory limit was raised to `512Mi` to stop `OOMKilled` restarts caused by the large `/api/shipping/cities/*` response.

@@ -1,0 +1,66 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"monitoring.coreos.com/v1","kind":"PrometheusRule","metadata":{"annotations":{},"labels":{"release":"kube-prometheus-stack"},"name":"robot-shop-alerts","namespace":"monitoring"},"spec":{"groups":[{"interval":"30s","name":"robot-shop.rules","rules":[{"alert":"RobotShopServiceDown","annotations":{"description":"Deployment {{ $labels.deployment }} has \u003c 1 available replica for 1m.","runbook_url":"https://github.com/OlaBest2008/robot-shop/blob/master/docs/runbook.md#alert-robotshopservicedown","summary":"Robot Shop service {{ $labels.deployment }} is down"},"expr":"kube_deployment_status_replicas_available{namespace=\"robot-shop\", deployment=~\"web|catalogue|cart|payment\"} \u003c 1","for":"1m","labels":{"namespace":"robot-shop","service":"{{ $labels.deployment }}","severity":"critical"}},{"alert":"RobotShopTargetDown","annotations":{"description":"Cannot scrape /metrics on {{ $labels.job }} for 1m.","runbook_url":"https://github.com/OlaBest2008/robot-shop/blob/master/docs/runbook.md#alert-robotshoptargetdown","summary":"Prometheus target {{ $labels.job }} is down"},"expr":"up{namespace=\"robot-shop\", job=~\"cart|payment\"} == 0","for":"1m","labels":{"namespace":"robot-shop","service":"{{ $labels.job }}","severity":"critical"}},{"alert":"RobotShopPodRestarting","annotations":{"description":"Pod {{ $labels.pod }} restarted \u003e= 2 times in 10m.","runbook_url":"https://github.com/OlaBest2008/robot-shop/blob/master/docs/runbook.md#alert-robotshoppodrestarting","summary":"Pod {{ $labels.pod }} is restarting repeatedly"},"expr":"increase(kube_pod_container_status_restarts_total{namespace=\"robot-shop\", pod=~\"(web|catalogue|cart|payment)-.*\"}[10m]) \u003e= 2","for":"1m","labels":{"namespace":"robot-shop","severity":"warning"}}]}]}}
+    prometheus-operator-validated: "true"
+  creationTimestamp: "2026-12-20T01:00:26Z"
+  generation: 1
+  labels:
+    release: kube-prometheus-stack
+  name: robot-shop-alerts
+  namespace: monitoring
+  resourceVersion: "32583"
+  uid: ed2cd796-f01e-4061-96cc-84223325f4fe
+spec:
+  groups:
+  - interval: 30s
+    name: robot-shop.rules
+    rules:
+    - alert: RobotShopServiceDown
+      annotations:
+        description: Deployment {{ $labels.deployment }} has < 1 available replica
+          for 1m.
+        runbook_url: https://github.com/OlaBest2008/robot-shop/blob/master/docs/runbook.md#alert-robotshopservicedown
+        summary: Robot Shop service {{ $labels.deployment }} is down
+      expr: kube_deployment_status_replicas_available{namespace="robot-shop", deployment=~"web|catalogue|cart|payment"}
+        < 1
+      for: 1m
+      labels:
+        namespace: robot-shop
+        service: '{{ $labels.deployment }}'
+        severity: critical
+    - alert: RobotShopTargetDown
+      annotations:
+        description: Cannot scrape /metrics on {{ $labels.job }} for 1m.
+        runbook_url: https://github.com/OlaBest2008/robot-shop/blob/master/docs/runbook.md#alert-robotshoptargetdown
+        summary: Prometheus target {{ $labels.job }} is down
+      expr: up{namespace="robot-shop", job=~"cart|payment"} == 0
+      for: 1m
+      labels:
+        namespace: robot-shop
+        service: '{{ $labels.job }}'
+        severity: critical
+    - alert: RobotShopPodRestarting
+      annotations:
+        description: Pod {{ $labels.pod }} restarted >= 2 times in 10m.
+        runbook_url: https://github.com/OlaBest2008/robot-shop/blob/master/docs/runbook.md#alert-robotshoppodrestarting
+        summary: Pod {{ $labels.pod }} is restarting repeatedly
+      expr: increase(kube_pod_container_status_restarts_total{namespace="robot-shop",
+        pod=~"(web|catalogue|cart|payment)-.*"}[10m]) >= 2
+      for: 1m
+      labels:
+        namespace: robot-shop
+        severity: warning
+status:
+  bindings:
+  - conditions:
+    - lastTransitionTime: "2026-12-20T01:00:26Z"
+      observedGeneration: 1
+      status: "True"
+      type: Accepted
+    group: monitoring.coreos.com
+    name: kube-prometheus-stack-prometheus
+    namespace: monitoring
+    resource: prometheuses

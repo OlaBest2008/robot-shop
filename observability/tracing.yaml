@@ -1,0 +1,291 @@
+apiVersion: v1
+items:
+- apiVersion: v1
+  data:
+    config.yaml: |
+      receivers:
+        otlp:
+          protocols:
+            grpc:
+              endpoint: 0.0.0.0:4317
+            http:
+              endpoint: 0.0.0.0:4318
+
+      processors:
+        memory_limiter:
+          check_interval: 1s
+          limit_mib: 96
+          spike_limit_mib: 24
+        batch:
+          timeout: 2s
+          send_batch_size: 128
+
+      exporters:
+        otlp/jaeger:
+          endpoint: jaeger.tracing.svc.cluster.local:4317
+          tls:
+            insecure: true
+        debug:
+          verbosity: basic
+
+      service:
+        pipelines:
+          traces:
+            receivers: [otlp]
+            processors: [memory_limiter, batch]
+            exporters: [otlp/jaeger, debug]
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","data":{"config.yaml":"receivers:\n  otlp:\n    protocols:\n      grpc:\n        endpoint: 0.0.0.0:4317\n      http:\n        endpoint: 0.0.0.0:4318\n\nprocessors:\n  memory_limiter:\n    check_interval: 1s\n    limit_mib: 96\n    spike_limit_mib: 24\n  batch:\n    timeout: 2s\n    send_batch_size: 128\n\nexporters:\n  otlp/jaeger:\n    endpoint: jaeger.tracing.svc.cluster.local:4317\n    tls:\n      insecure: true\n  debug:\n    verbosity: basic\n\nservice:\n  pipelines:\n    traces:\n      receivers: [otlp]\n      processors: [memory_limiter, batch]\n      exporters: [otlp/jaeger, debug]\n"},"kind":"ConfigMap","metadata":{"annotations":{},"name":"otel-collector-config","namespace":"tracing"}}
+    creationTimestamp: "2026-12-20T00:33:54Z"
+    name: otel-collector-config
+    namespace: tracing
+    resourceVersion: "25308"
+    uid: e81a6be5-6cb6-49ca-8b6e-e3aa536cf23e
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "1"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"name":"jaeger","namespace":"tracing"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"jaeger"}},"template":{"metadata":{"labels":{"app":"jaeger"}},"spec":{"containers":[{"env":[{"name":"COLLECTOR_OTLP_ENABLED","value":"true"},{"name":"SPAN_STORAGE_TYPE","value":"memory"},{"name":"MEMORY_MAX_TRACES","value":"5000"}],"image":"jaegertracing/all-in-one:1.60","name":"jaeger","ports":[{"containerPort":4317,"name":"otlp-grpc"},{"containerPort":4318,"name":"otlp-http"},{"containerPort":16686,"name":"ui"}],"resources":{"limits":{"cpu":"200m","memory":"256Mi"},"requests":{"cpu":"25m","memory":"64Mi"}}}]}}}}
+    creationTimestamp: "2026-12-20T00:33:54Z"
+    generation: 1
+    name: jaeger
+    namespace: tracing
+    resourceVersion: "36589"
+    uid: 2e8cb7e9-8f2b-48e7-864f-e305e0a85dee
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: jaeger
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        labels:
+          app: jaeger
+      spec:
+        containers:
+        - env:
+          - name: COLLECTOR_OTLP_ENABLED
+            value: "true"
+          - name: SPAN_STORAGE_TYPE
+            value: memory
+          - name: MEMORY_MAX_TRACES
+            value: "5000"
+          image: jaegertracing/all-in-one:1.60
+          imagePullPolicy: IfNotPresent
+          name: jaeger
+          ports:
+          - containerPort: 4317
+            name: otlp-grpc
+            protocol: TCP
+          - containerPort: 4318
+            name: otlp-http
+            protocol: TCP
+          - containerPort: 16686
+            name: ui
+            protocol: TCP
+          resources:
+            limits:
+              cpu: 200m
+              memory: 256Mi
+            requests:
+              cpu: 25m
+              memory: 64Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-20T00:33:54Z"
+      lastUpdateTime: "2026-12-20T00:33:59Z"
+      message: ReplicaSet "jaeger-7b98c59bd7" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    - lastTransitionTime: "2026-12-20T20:11:03Z"
+      lastUpdateTime: "2026-12-20T20:11:03Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"jaeger","namespace":"tracing"},"spec":{"ports":[{"name":"otlp-grpc","port":4317,"targetPort":4317},{"name":"otlp-http","port":4318,"targetPort":4318},{"name":"ui","port":16686,"targetPort":16686}],"selector":{"app":"jaeger"}}}
+    creationTimestamp: "2026-12-20T00:33:54Z"
+    name: jaeger
+    namespace: tracing
+    resourceVersion: "25324"
+    uid: 183527e2-8e07-4619-b602-6349e3b9e42f
+  spec:
+    clusterIP: 10.0.41.242
+    clusterIPs:
+    - 10.0.41.242
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: otlp-grpc
+      port: 4317
+      protocol: TCP
+      targetPort: 4317
+    - name: otlp-http
+      port: 4318
+      protocol: TCP
+      targetPort: 4318
+    - name: ui
+      port: 16686
+      protocol: TCP
+      targetPort: 16686
+    selector:
+      app: jaeger
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "1"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"name":"otel-collector","namespace":"tracing"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"otel-collector"}},"template":{"metadata":{"labels":{"app":"otel-collector"}},"spec":{"containers":[{"args":["--config=/etc/otelcol/config.yaml"],"image":"otel/opentelemetry-collector:0.110.0","name":"otel-collector","ports":[{"containerPort":4317,"name":"otlp-grpc"},{"containerPort":4318,"name":"otlp-http"}],"resources":{"limits":{"cpu":"200m","memory":"128Mi"},"requests":{"cpu":"25m","memory":"48Mi"}},"volumeMounts":[{"mountPath":"/etc/otelcol","name":"config"}]}],"volumes":[{"configMap":{"name":"otel-collector-config"},"name":"config"}]}}}}
+    creationTimestamp: "2026-12-20T00:33:55Z"
+    generation: 1
+    name: otel-collector
+    namespace: tracing
+    resourceVersion: "36516"
+    uid: f8a15cf3-351f-4766-bc84-c3c746364bc8
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: otel-collector
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        labels:
+          app: otel-collector
+      spec:
+        containers:
+        - args:
+          - --config=/etc/otelcol/config.yaml
+          image: otel/opentelemetry-collector:0.110.0
+          imagePullPolicy: IfNotPresent
+          name: otel-collector
+          ports:
+          - containerPort: 4317
+            name: otlp-grpc
+            protocol: TCP
+          - containerPort: 4318
+            name: otlp-http
+            protocol: TCP
+          resources:
+            limits:
+              cpu: 200m
+              memory: 128Mi
+            requests:
+              cpu: 25m
+              memory: 48Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /etc/otelcol
+            name: config
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - configMap:
+            defaultMode: 420
+            name: otel-collector-config
+          name: config
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-20T00:33:55Z"
+      lastUpdateTime: "2026-12-20T00:34:00Z"
+      message: ReplicaSet "otel-collector-849fcd46cb" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    - lastTransitionTime: "2026-12-20T20:10:56Z"
+      lastUpdateTime: "2026-12-20T20:10:56Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"otel-collector","namespace":"tracing"},"spec":{"ports":[{"name":"otlp-grpc","port":4317,"targetPort":4317},{"name":"otlp-http","port":4318,"targetPort":4318}],"selector":{"app":"otel-collector"}}}
+    creationTimestamp: "2026-12-20T00:33:55Z"
+    name: otel-collector
+    namespace: tracing
+    resourceVersion: "25350"
+    uid: f1421129-a8ac-40b8-ad3e-385a650275eb
+  spec:
+    clusterIP: 10.0.79.4
+    clusterIPs:
+    - 10.0.79.4
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: otlp-grpc
+      port: 4317
+      protocol: TCP
+      targetPort: 4317
+    - name: otlp-http
+      port: 4318
+      protocol: TCP
+      targetPort: 4318
+    selector:
+      app: otel-collector
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+kind: List
+metadata:
+  resourceVersion: ""

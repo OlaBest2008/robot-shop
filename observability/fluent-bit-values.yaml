@@ -1,0 +1,73 @@
+config:
+  filters: |
+    [FILTER]
+        Name                kubernetes
+        Match               kube.*
+        Merge_Log           On
+        Keep_Log            Off
+        K8S-Logging.Parser  On
+        K8S-Logging.Exclude On
+        Buffer_Size         0
+
+    [FILTER]
+        Name    lua
+        Match   kube.*
+        script  /fluent-bit/scripts/detect_level.lua
+        call    detect_level
+  inputs: |
+    [INPUT]
+        Name              tail
+        Path              /var/log/containers/*_robot-shop_*.log
+        multiline.parser  docker, cri
+        Tag               kube.*
+        Mem_Buf_Limit     5MB
+        Skip_Long_Lines   On
+  outputs: |
+    [OUTPUT]
+        Name                    loki
+        Match                   kube.*
+        Host                    loki.logging.svc.cluster.local
+        Port                    3100
+        Labels                  job=fluentbit,namespace=$kubernetes['namespace_name'],service=$kubernetes['container_name'],level=$level
+        Auto_Kubernetes_Labels  off
+        Line_Format             json
+luaScripts:
+  detect_level.lua: |
+    function detect_level(tag, timestamp, record)
+      if type(record) ~= "table" then
+        return 0, timestamp, record
+      end
+      local lvl = nil
+      if record["level"] ~= nil then
+        local raw = tostring(record["level"]):lower()
+        if raw == "50" or raw == "60" or raw:find("err") or raw:find("crit") or raw:find("fatal") then
+          lvl = "error"
+        elseif raw == "40" or raw:find("warn") then
+          lvl = "warn"
+        elseif raw == "20" or raw == "10" or raw:find("debug") or raw:find("trace") then
+          lvl = "debug"
+        else
+          lvl = "info"
+        end
+      else
+        local msg = tostring(record["log"] or record["message"] or record["msg"] or ""):lower()
+        if msg:find("error") or msg:find("exception") or msg:find("traceback") or msg:find("fatal") or msg:find("crit") or msg:match('"%s+5%d%d%s') then
+          lvl = "error"
+        elseif msg:find("warn") or msg:match('"%s+4%d%d%s') then
+          lvl = "warn"
+        elseif msg:find("debug") then
+          lvl = "debug"
+        else
+          lvl = "info"
+        end
+      end
+      record["level"] = lvl
+      return 2, timestamp, record
+    end
+resources:
+  limits:
+    cpu: 100m
+    memory: 128Mi
+  requests:
+    cpu: 25m
+    memory: 64Mi

@@ -145,3 +145,5 @@ This fork removes the original Instana agent/EUM config and adds metrics, logs, 
 ### Notes
 - `payment` calls `https://paypal.com/` by default, which returns `403` to `load-gen` traffic from Azure. Those external `403` responses are excluded from internal availability failures.
 - `load-gen` memory limit was raised to `512Mi` to stop `OOMKilled` restarts caused by the large `/api/shipping/cities/*` response.
+
+- Completed incident write-ups: `docs/postmortem.md` (`catalogue` Slack drill & `load-gen` `OOMKilled` fix). Tracing reflects live `payment` WSGI instrumentation rather than a synthetic trace script.
